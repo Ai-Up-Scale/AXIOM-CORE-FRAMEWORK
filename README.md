@@ -2,10 +2,10 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![npm package](https://img.shields.io/badge/npm-latest-blue.svg)](https://www.npmjs.com/)
-[![Live Demo](https://img.shields.io/badge/Live-Demo-ff69b4.svg)](https://aiupscale.com/#demo)
+[![Live Demo](https://img.shields.io/badge/Live-Demo-ff69b4.svg)](https://aiupscale.com/demo)
 
 <div align="center">
-  <a href="https://aiupscale.com/#demo" target="_blank">
+  <a href="https://aiupscale.com/demo" target="_blank">
     <img src="https://aiupscale.com/images/AiUpScale-Full-Logo.svg" alt="Launch Live Simulation on AiUpScale" width="300" />
   </a>
   <br/><br/>
@@ -27,7 +27,7 @@
 
 <video src="https://github.com/user-attachments/assets/f9014977-5154-448d-8952-1a8aa57c81b0" width="100%" controls autoplay loop muted></video>
 
-The **Axiom Core Framework** is the mathematical engine powering the **[AiUpScale](https://aiupscale.com)** cognitive architecture. 
+The **Axiom Core Framework (v1.2.0-alpha)** is the mathematical engine powering the **[AiUpScale](https://aiupscale.com)** cognitive architecture. 
 
 **AiUpScale** implements continuous state estimation, causal integration ($\Phi$), and homeostatic goal-directed agency using Karl Friston's **Active Inference** and the **Free Energy Principle (FEP)**. While the main web platform runs interactive simulations and live telemetry, this repository contains the headless mathematical core.
 
@@ -81,9 +81,10 @@ $$G(\pi) = \underbrace{-\mathbb{E}_{q(o_\tau, s_\tau|\pi)}[\ln P(o_\tau | C)]}_{
 │   ├── Stigmergy.js           # Topological Epistemic Pheromone Maps
 │   └── GlobalDistress.js      # Multi-Agent Distress Gradient Evaluation
 ├── tests/
-│   └── fesf_benchmarks.test.js # Automated 10-point FESF validation suite
+│   └── fesf_benchmarks.test.js # Automated 16-test FESF validation suite
 ├── docs/
 │   └── architecture.md        # Deep theoretical & architectural documentation
+├── CHANGELOG.md               # Versioned update tracker
 ├── package.json               # Package configuration & test scripts
 ├── README.md                  # Framework overview & quick start
 └── LICENSE                    # MIT License
@@ -93,7 +94,9 @@ $$G(\pi) = \underbrace{-\mathbb{E}_{q(o_\tau, s_\tau|\pi)}[\ln P(o_\tau | C)]}_{
 
 ## Documentation
 
-For mathematical derivations, the 17-step loop breakdown, and capacity point formalisms, see the [Architecture Documentation](docs/architecture.md).
+For mathematical derivations, the 17-step loop breakdown, and capacity point formalisms, see the [Architecture Documentation](docs/architecture.md) and [CHANGELOG](CHANGELOG.md).
+
+> **Note on directory casing**: In the monorepo copy used by the website workspace this folder is named `.gitHub/`; on case-sensitive Linux hosts it should be blocked from public HTTP serving and synced to the standalone GitHub repository.
 
 ---
 
@@ -167,7 +170,7 @@ console.log("Sentience Score:", output.state.sentienceScore);
 
 ## Running Tests
 
-Run the automated test suite verifying all 10 FESF benchmark assertions:
+Run the automated test suite verifying all 16 FESF & regression benchmark tests:
 
 ```bash
 npm test

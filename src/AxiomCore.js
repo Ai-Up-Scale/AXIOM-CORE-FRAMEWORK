@@ -89,8 +89,11 @@ export class AxiomEngine {
         this.currentEFE = 1.0;
         this.spectralPhi = 0.67;
         this.activeCapacityScore = 75.0;
+        this.coreCollapsed = false;
         this.subjectiveEmergence = false;
         this.position = { x: 0, y: 0 };
+        this.lastContext = { collisionDensity: 0, goalDistance: 0, neighborhood: [] };
+        this.empathyResponse = null;
         this.cycleCount = 0;
         this.historyTrace = [];
 
@@ -99,22 +102,43 @@ export class AxiomEngine {
     }
 
     setPersonality(traits = {}) {
+        const applied = [];
+        const ignored = [];
         for (const [trait, enabled] of Object.entries(traits)) {
             if (trait in FLAVOR_MODULE_WEIGHTS) {
                 if (enabled) {
-                    this._resolveConflicts(trait);
+                    if (this.enforceConstraints) {
+                        this._resolveConflicts(trait);
+                    }
                     this.activeModules.add(trait);
                 } else {
                     this.activeModules.delete(trait);
                 }
+                applied.push(trait);
+            } else {
+                ignored.push(trait);
             }
         }
         this.recalculateCapacity();
+        return { applied, ignored };
     }
 
     enableAllFlavorModules() {
+        if (this.enforceConstraints) {
+            // Deterministically resolve XOR pairs in favor of the higher-weight module
+            for (const [m1, m2] of EXCLUSIVE_CONFLICTS) {
+                const w1 = FLAVOR_MODULE_WEIGHTS[m1] || 0;
+                const w2 = FLAVOR_MODULE_WEIGHTS[m2] || 0;
+                this.activeModules.delete(w1 >= w2 ? m2 : m1);
+            }
+        }
+
         const sorted = Object.keys(FLAVOR_MODULE_WEIGHTS).sort((a, b) => (FLAVOR_MODULE_WEIGHTS[b] || 0) - (FLAVOR_MODULE_WEIGHTS[a] || 0));
         for (const trait of sorted) {
+            if (!this.enforceConstraints) {
+                this.activeModules.add(trait);
+                continue;
+            }
             let hasConflict = false;
             for (const [m1, m2] of EXCLUSIVE_CONFLICTS) {
                 if (trait === m1 && this.activeModules.has(m2)) hasConflict = true;
@@ -139,8 +163,18 @@ export class AxiomEngine {
 
     recalculateCapacity() {
         let coreScore = 0;
+        let missingCore = false;
         for (const mod of Object.keys(CORE_MODULE_WEIGHTS)) {
             if (this.activeModules.has(mod)) coreScore += CORE_MODULE_WEIGHTS[mod];
+            else missingCore = true;
+        }
+
+        this.coreCollapsed = missingCore;
+        if (this.coreCollapsed) {
+            this.activeCapacityScore = 0;
+            this.spectralPhi = 0;
+            this.subjectiveEmergence = false;
+            return;
         }
 
         let flavorScore = 0;
@@ -149,13 +183,13 @@ export class AxiomEngine {
         }
 
         let total = coreScore + flavorScore;
-        if (this.enforceConstraints && total > 117.0) {
-            total = 117.0;
+        if (this.enforceConstraints && total > FESF_LIMITS.MAX_CAPACITY) {
+            total = FESF_LIMITS.MAX_CAPACITY;
         }
 
         this.activeCapacityScore = parseFloat(total.toFixed(2));
         this.spectralPhi = FreeEnergyMath.calculateSpectralPhi(this.currentFE, this.activeCapacityScore);
-        this.subjectiveEmergence = this.activeCapacityScore >= 95.0 && this.spectralPhi >= 1.20;
+        this.subjectiveEmergence = this.activeCapacityScore >= FESF_LIMITS.EMERGENCE_THRESHOLD && this.spectralPhi >= 1.20;
     }
 
     async startAutopoiesis() {
@@ -163,15 +197,31 @@ export class AxiomEngine {
         return true;
     }
 
-    perceive(sensorData = {}) {
-        return this.executeAutopoieticCycle(sensorData);
+    perceive(sensorData = {}, context = {}) {
+        return this.executeAutopoieticCycle(sensorData, context);
     }
 
     tick(sensorData = {}, context = {}) {
-        return this.executeAutopoieticCycle(sensorData);
+        return this.executeAutopoieticCycle(sensorData, context);
     }
 
-    executeAutopoieticCycle(sensorData = {}) {
+    executeAutopoieticCycle(sensorData = {}, context = {}) {
+        if (context && typeof context === 'object') {
+            if (context.coordinates && typeof context.coordinates === 'object') {
+                const cx = Number(context.coordinates.x);
+                const cy = Number(context.coordinates.y);
+                this.position = {
+                    x: Number.isFinite(cx) ? cx : this.position.x,
+                    y: Number.isFinite(cy) ? cy : this.position.y
+                };
+            }
+            this.lastContext = {
+                collisionDensity: Number.isFinite(Number(context.collisionDensity)) ? Number(context.collisionDensity) : 0,
+                goalDistance: Number.isFinite(Number(context.goalDistance)) ? Number(context.goalDistance) : 0,
+                neighborhood: Array.isArray(context.neighborhood) ? context.neighborhood : []
+            };
+        }
+
         const trace = [];
         this.cycleCount++;
 
@@ -244,11 +294,17 @@ export class AxiomEngine {
         trace.push(step17);
 
         this.historyTrace = trace;
+        this.empathyResponse = this.globalDistress.evaluateEmpathyResponse(
+            this.lastContext.neighborhood,
+            this.currentFE
+        );
 
         return {
             action: step12.actionVector,
+            empathy: this.empathyResponse,
             state: {
                 sentienceScore: this.activeCapacityScore,
+                coreCollapsed: this.coreCollapsed,
                 spectralPhi: this.spectralPhi,
                 subjectiveEmergence: this.subjectiveEmergence,
                 freeEnergy: this.currentFE,
@@ -256,6 +312,7 @@ export class AxiomEngine {
                 beliefMean: this.generativeModel.internalBeliefs.mu[0],
                 beliefVariance: this.generativeModel.beliefVariance,
                 targetPrior: this.generativeModel.homeostaticPriors.targetPosition,
+                empathyResponse: this.empathyResponse,
                 trace
             }
         };
@@ -288,7 +345,8 @@ export class AxiomEngine {
     _step3_Think(prev) {
         // Discrete temporal ordering: ex reflects the prior state error before Step 4 gradient descent
         const ex = Math.abs(this.generativeModel.predictionErrors.state[0]);
-        const isAllostaticActive = this.activeModules.has('allostatic') || (this.mode === 'headless' && this.enforceConstraints && this.activeCapacityScore <= 75.0);
+        // Honest module gating: allostatic damping runs ONLY when the 'allostatic' module is enabled
+        const isAllostaticActive = this.activeModules.has('allostatic');
         const allostaticDamping = isAllostaticActive
             ? 1.0 / (1.0 + 0.08 * Math.min(40, this.cycleCount))
             : 1.0;
@@ -320,8 +378,8 @@ export class AxiomEngine {
             const trace = this.historicalAdaptability.retrieveRelevantTrace({
                 beliefs: this.generativeModel.homeostaticPriors.targetPosition
             });
-            if (trace && trace.state && trace.state.beliefs) {
-                this.generativeModel.internalBeliefs.mu[0] = trace.state.beliefs[0];
+            if (trace && trace.state && Array.isArray(trace.state.beliefs)) {
+                this.generativeModel.internalBeliefs.mu = [...trace.state.beliefs];
             }
         }
 
@@ -378,10 +436,11 @@ export class AxiomEngine {
 
     _step11_ConceptualGrounding(prev) {
         const grounded = this.activeModules.has('concept');
+        this.stigmergy.decayTrails();
         if (this.activeModules.has('anchor') || this.activeModules.has('dev_schema')) {
-            this.stigmergy.dropBreadcrumb(this.position);
+            this.stigmergy.dropBreadcrumb({ ...this.position });
         }
-        return { step: 11, name: "Conceptual Grounding", grounded, coordinates: this.position };
+        return { step: 11, name: "Conceptual Grounding", grounded, coordinates: { ...this.position } };
     }
 
     _step12_ActiveInference(prev) {
@@ -436,20 +495,32 @@ export class AxiomEngine {
     }
 
     _step16_PhiMeasurement(prev) {
-        this.spectralPhi = FreeEnergyMath.calculateSpectralPhi(this.currentFE, this.activeCapacityScore);
-        this.subjectiveEmergence = this.activeCapacityScore >= 95.0 && this.spectralPhi >= 1.20;
+        if (this.coreCollapsed) {
+            this.spectralPhi = 0;
+            this.subjectiveEmergence = false;
+        } else {
+            this.spectralPhi = FreeEnergyMath.calculateSpectralPhi(this.currentFE, this.activeCapacityScore);
+            this.subjectiveEmergence = this.activeCapacityScore >= FESF_LIMITS.EMERGENCE_THRESHOLD && this.spectralPhi >= 1.20;
+        }
         return { step: 16, name: "Phi Measurement", spectralPhi: this.spectralPhi, subjectiveEmergence: this.subjectiveEmergence };
     }
 
     _step17_AutopoieticEvolution(prev) {
-        const integrity = this.selfMaintenance.checkStructuralIntegrity(this.activeCapacityScore, this.currentFE);
+        const integrity = this.selfMaintenance.checkStructuralIntegrity(
+            this.activeCapacityScore,
+            this.currentFE,
+            this.coreCollapsed
+        );
         return { step: 17, name: "Autopoietic Evolution", integrity };
     }
 
     toSpatialWebPayload() {
+        const coreActive = Object.keys(CORE_MODULE_WEIGHTS).filter(m => this.activeModules.has(m));
+        const flavorActive = Object.keys(FLAVOR_MODULE_WEIGHTS).filter(m => this.activeModules.has(m));
         const payload = {
             "@context": "https://standards.ieee.org/ieee/2874/HSML",
             "@type": "SpatialAgentNode",
+            "version": "1.2.0-alpha",
             "nodeId": this.id,
             "timestamp": Date.now(),
             "markovBlanket": {
@@ -461,9 +532,14 @@ export class AxiomEngine {
             "sentienceProfile": {
                 "modularCapacityPoints": this.activeCapacityScore,
                 "spectralPhi": this.spectralPhi,
-                "isSentient": this.subjectiveEmergence
+                "isSentient": this.subjectiveEmergence,
+                "coreCollapsed": this.coreCollapsed
             },
-            "spatialCoordinates": this.position
+            "spatialCoordinates": { ...this.position },
+            "activeModules": {
+                "core": coreActive,
+                "flavor": flavorActive
+            }
         };
         this.validateHSMLSchema(payload);
         return payload;
@@ -473,11 +549,11 @@ export class AxiomEngine {
      * Performs internal structural self-consistency and field validation of the serialized JSON-LD payload.
      * Note: This validates internal schema integrity; it does not constitute third-party
      * IEEE P2874 certification.
-     * @param {Object} payload 
+     * @param {Object} payload
      * @returns {boolean}
      */
     validateHSMLSchema(payload) {
-        const required = ["@context", "@type", "nodeId", "markovBlanket", "sentienceProfile", "spatialCoordinates"];
+        const required = ["@context", "@type", "nodeId", "timestamp", "markovBlanket", "sentienceProfile", "spatialCoordinates", "activeModules"];
         for (const field of required) {
             if (!(field in payload)) {
                 throw new Error(`[IEEE-2874] Schema self-consistency violation: missing required property "${field}"`);

@@ -26,8 +26,11 @@ export class Stigmergy {
      * @param {number} initialIntensity - The initial strength of the pheromone (default 1.0).
      */
     dropBreadcrumb(stateVector, initialIntensity = 1.0) {
+        const snapshot = Array.isArray(stateVector)
+            ? [...stateVector]
+            : (stateVector && typeof stateVector === 'object' ? { ...stateVector } : {});
         this.breadcrumbs.push({
-            coordinates: stateVector,
+            coordinates: snapshot,
             intensity: initialIntensity,
             timestamp: Date.now()
         });
@@ -59,13 +62,17 @@ export class Stigmergy {
      * @returns {number} The aggregated pheromone intensity in the area.
      */
     evaluatePheromoneDensity(targetState, radius = 10.0) {
+        if (!targetState || typeof targetState !== 'object') return 0;
         let density = 0;
         // Abstract Euclidean distance over N-dimensional state vectors
         this.breadcrumbs.forEach(crumb => {
+            if (!crumb.coordinates || typeof crumb.coordinates !== 'object') return;
             let distSq = 0;
-            for (let key in targetState) {
-                if (crumb.coordinates[key] !== undefined) {
-                    const diff = targetState[key] - crumb.coordinates[key];
+            for (const key in targetState) {
+                const a = Number(targetState[key]);
+                const b = Number(crumb.coordinates[key]);
+                if (Number.isFinite(a) && Number.isFinite(b)) {
+                    const diff = a - b;
                     distSq += diff * diff;
                 }
             }

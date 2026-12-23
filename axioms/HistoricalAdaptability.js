@@ -24,10 +24,18 @@ export class HistoricalAdaptability {
      * @param {number} predictionError - The associated surprise (Free Energy) at time t.
      */
     storeTrace(state, predictionError) {
+        const safePE = Number.isFinite(Number(predictionError)) ? Number(predictionError) : 0;
+        let clonedState;
+        try {
+            clonedState = structuredClone(state);
+        } catch {
+            clonedState = JSON.parse(JSON.stringify(state ?? {}));
+        }
+
         const trace = {
             timestamp: Date.now(),
-            state: JSON.parse(JSON.stringify(state)), // Deep copy to prevent reference mutation
-            predictionError: predictionError
+            state: clonedState,
+            predictionError: safePE
         };
 
         this.traceBuffer.push(trace);

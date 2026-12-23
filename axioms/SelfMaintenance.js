@@ -20,23 +20,28 @@ export class SelfMaintenance {
     /**
      * @method checkStructuralIntegrity
      * Assesses the systemic stability of the engine.
-     * If the currentScore drops below 75.0, or if freeEnergy spikes beyond the 
-     * critical threshold, an allostatic response is triggered.
-     * 
+     * If coreCollapsed is true, currentScore drops below 75.0, or freeEnergy spikes
+     * beyond the critical threshold, an allostatic response is triggered.
+     *
      * @param {number} currentScore - The current active sentience capacity score.
      * @param {number} freeEnergy - The current Variational Free Energy metric.
+     * @param {boolean} [coreCollapsed=false] - Whether any mandatory core module is missing.
      * @returns {Object} An object indicating structural status and any required allostatic regulation.
      */
-    checkStructuralIntegrity(currentScore, freeEnergy) {
-        const isCoreFailing = currentScore < this.survivalThreshold;
+    checkStructuralIntegrity(currentScore, freeEnergy, coreCollapsed = false) {
+        const isCoreFailing = Boolean(coreCollapsed) || currentScore < this.survivalThreshold;
         const isHighSurprisal = freeEnergy > this.criticalFEThreshold;
 
         if (isCoreFailing || isHighSurprisal) {
+            let reason = 'EXCESSIVE_SURPRISAL';
+            if (coreCollapsed) reason = 'CORE_MODULE_COLLAPSE';
+            else if (currentScore < this.survivalThreshold) reason = 'SURVIVAL_BASELINE_BREACHED';
+
             return {
                 status: 'CRITICAL',
                 allostaticRegulation: true,
                 signal: 'PRUNE_FLAVOR_MODULES_AND_PRIORITIZE_PRAGMATIC_ACTION',
-                reason: isCoreFailing ? 'SURVIVAL_BASELINE_BREACHED' : 'EXCESSIVE_SURPRISAL'
+                reason
             };
         }
 

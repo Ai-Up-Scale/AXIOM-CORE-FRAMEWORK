@@ -1,6 +1,6 @@
 {
   "name": "axiom-core-framework",
-  "version": "1.0.0-alpha",
+  "version": "1.2.0-alpha",
   "description": "Headless mathematical engine based on Active Inference, Free Energy Principle, and Integrated Information Theory (IIT 4.0).",
   "main": "src/index.js",
   "type": "module",

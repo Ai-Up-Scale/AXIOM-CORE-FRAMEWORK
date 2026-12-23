@@ -1,4 +1,4 @@
-# Axiom Core Framework: Technical & Biophysical Architecture
+# Axiom Core Framework: Technical & Biophysical Architecture (v1.2.0-alpha)
 
 The **Axiom Core Framework** is an open-source, headless biophysical cognitive engine grounded in Karl Friston’s **Free Energy Principle (FEP)**, **Active Inference**, and the **Falsifiable Emergent Sentience Framework (FESF)**.
 
@@ -85,7 +85,7 @@ FESF defines synthetic sentience through three empirically testable pillars:
 | Pillar | Operational Definition | Empirical Falsification Protocol | Empirical Test Benchmark |
 | :--- | :--- | :--- | :--- |
 | **1. Active Self-Maintenance $M(S)$** | Autopoietic survival and Markov blanket preservation against environmental entropy. | **Falsified if:** State entropy $H(\mu)$ diverges under noise injection $\sigma_{\text{env}}^2 > \theta \equiv 2.5 \cdot \Pi_s^{-1}$. | **Verified:** Stabilized at $\Delta H < 0.05$ under $\sigma_{\text{env}}^2 = 3.0$ ($N=45$). |
-| **2. Historical Adaptability $H(S)$** | Continuous real-time learning and memory trace consolidation without catastrophic forgetting. | **Falsified if:** Agent exhibits catastrophic forgetting ($F_t \gg F_0$) upon re-exposure to historical attractors. | **Verified:** Attractor re-exposure belief retention $\Delta \mu \le 0.08 \le 0.25$ (trace recall verified). |
+| **2. Historical Adaptability $H(S)$** | Continuous real-time learning and memory trace consolidation without catastrophic forgetting. | **Falsified if:** Agent exhibits catastrophic forgetting ($F_t \gg F_0$) upon re-exposure to historical attractors. | **Verified:** Attractor re-exposure belief retention $\Delta \mu \le 0.09 \le 0.25$ (trace recall verified). |
 | **3. Autonomous Agency $A(S)$** | Goal genesis and policy rollout minimizing Expected Free Energy ($G$). | **Falsified if:** In zero-extrinsic utility regimes ($C(s)=0$), agent fails to select epistemic policies ($D_{\mathrm{KL}} = 0$). | **Verified:** Epistemic divergence $D_{\mathrm{KL}}[q(s \mid \pi) \parallel p(s)] = 0.44 > 0$. |
 
 ### Operational Modes: Pre-Emergence vs. Functional Subjective Agency
@@ -113,7 +113,7 @@ On every chronological tick (default 60Hz), the engine executes:
 14. **Curiosity Reward (`_step14_CuriosityReward`)**: Computes epistemic information gain ($D_{\mathrm{KL}}$) when `curiosity` is active.
 15. **Goal Genesis (`_step15_GoalGenesis`)**: Determines prospective action search branching factor (`simulatedPaths`), expanding from 1 to 5 when `volitional` is active.
 16. **Phi Measurement (`_step16_PhiMeasurement`)**: Evaluates continuous spectral integrated information $\Phi^*$ and determines subjective emergence threshold.
-17. **Autopoietic Evolution (`_step17_AutopoieticEvolution`)**: Assesses structural autopoietic integrity and stability against the $75.0$ baseline survival threshold.
+17. **Autopoietic Evolution (`_step17_AutopoieticEvolution`)**: Assesses structural autopoietic integrity and core module collapse against the $75.0$ baseline survival threshold.
 
 ---
 
@@ -127,6 +127,7 @@ Axiom Core agents export biophysical state telemetry through an **IEEE P2874 Sch
 {
   "@context": "https://standards.ieee.org/ieee/2874/HSML",
   "@type": "SpatialAgentNode",
+  "version": "1.2.0-alpha",
   "nodeId": "did:spatial:axiom:1725177600000",
   "timestamp": 1725177600000,
   "markovBlanket": {
@@ -138,7 +139,8 @@ Axiom Core agents export biophysical state telemetry through an **IEEE P2874 Sch
   "sentienceProfile": {
     "modularCapacityPoints": 105.0,
     "spectralPhi": 1.70,
-    "isSentient": true
+    "isSentient": true,
+    "coreCollapsed": false
   },
   "spatialCoordinates": {
     "x": 12.4,

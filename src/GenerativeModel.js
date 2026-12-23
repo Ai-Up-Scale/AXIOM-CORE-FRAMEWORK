@@ -51,7 +51,10 @@ export class GenerativeModel {
         if (!Array.isArray(observations) || observations.length === 0) return;
         
         const prevSensory = [...this.sensoryStates.y];
-        this.sensoryStates.y = [...observations];
+        this.sensoryStates.y = observations.map((v, i) => {
+            const num = Number(v);
+            return Number.isFinite(num) ? num : (prevSensory[i] ?? 0);
+        });
 
         // Synchronize homeostatic target prior if provided
         if (targetPrior !== null) {
@@ -75,8 +78,10 @@ export class GenerativeModel {
      */
     setHomeostaticPrior(target) {
         if (Array.isArray(target)) {
-            this.homeostaticPriors.targetPosition = [target[0] ?? 1.0, target[1] ?? target[0] ?? 1.0];
-        } else if (typeof target === 'number') {
+            const t0 = Number.isFinite(Number(target[0])) ? Number(target[0]) : 1.0;
+            const t1 = Number.isFinite(Number(target[1])) ? Number(target[1]) : t0;
+            this.homeostaticPriors.targetPosition = [t0, t1];
+        } else if (typeof target === 'number' && Number.isFinite(target)) {
             this.homeostaticPriors.targetPosition = [target, target];
         }
     }
@@ -164,8 +169,8 @@ export class GenerativeModel {
             }
         }
 
-        this.activeStates.a = bestAction;
-        return { bestAction, minG };
+        this.activeStates.a = [...bestAction];
+        return { bestAction: [...bestAction], minG };
     }
 
     recordHistory() {
